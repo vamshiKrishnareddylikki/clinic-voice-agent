@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Talk to the Agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f6fb,#0d0f1a);--card:light-dark(#fff,#151829);--ink:light-dark(#14162b,#e8e9f5);--dim:light-dark(#62667f,#9a9db8);--line:light-dark(#e3e5f0,#262a42);--acc:light-dark(#3b3bd6,#8b8cff);--acc2:light-dark(#ebebff,#22244a);--bad:light-dark(#d23b2e,#ff7b6e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:24px 16px}
+.phone{width:min(440px,100%);background:var(--card);border:1px solid var(--line);border-radius:28px;padding:24px 20px;display:flex;flex-direction:column;gap:14px;min-height:min(720px,88vh)}
+h1{font:700 22px/1.15 'Inter Tight',Inter,sans-serif;margin:0;text-align:center}
+.sub{color:var(--dim);font-size:14px;text-align:center;margin:-6px 0 0}
+.orb{width:120px;height:120px;border-radius:50%;margin:8px auto;background:radial-gradient(circle at 35% 30%,#8f90ff,var(--acc) 60%,#1f1f8a);box-shadow:0 10px 30px -8px var(--acc);transition:transform .15s}
+.orb.talking{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.07)}}
+@media(prefers-reduced-motion:reduce){.orb.talking{animation:none;outline:4px solid var(--acc2)}}
+#state{text-align:center;font-weight:600;min-height:24px}
+#log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;max-height:46vh;padding:4px}
+.msg{max-width:85%;padding:9px 13px;border-radius:16px;font-size:15px}
+.msg.agent{background:var(--acc2);align-self:flex-start;border-bottom-left-radius:4px}
+.msg.caller{background:var(--acc);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
+.act{align-self:center;font-size:12px;font-weight:600;color:var(--acc);background:var(--acc2);border-radius:99px;padding:3px 10px}
+.act.bad{color:var(--bad)}
+.controls{display:flex;gap:10px;justify-content:center}
+button{font:600 16px Inter,sans-serif;border:0;border-radius:99px;padding:12px 26px;min-height:48px;cursor:pointer;background:var(--acc);color:#fff}
+button.end{background:var(--bad)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,a:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+.tips{font-size:13px;color:var(--dim)}
+.tips ul{margin:4px 0 0;padding-left:18px}
+a{color:var(--acc)}
+</style>
+</head>
+<body>
+<div class="phone">
+  <h1>Maple Grove Family Medicine</h1>
+  <p class="sub">Test call with the virtual receptionist</p>
+  <div class="orb" id="orb" aria-hidden="true"></div>
+  <div id="state" aria-live="polite">Ready</div>
+  <div id="log" aria-live="polite"></div>
+  <div class="controls"><button id="call">Start call</button></div>
+  <div class="tips">Use headphones so the agent doesn't hear itself. Works best in Chrome or Edge. Try:
+    <ul><li>“I need a sick visit tomorrow morning.”</li><li>“Can I get a refill on my metformin?”</li><li>“What time are you open Saturday?”</li><li>Interrupt her mid-sentence.</li></ul>
+    <p><a href="/dashboard">Back to dashboard</a></p>
+  </div>
+</div>
+<script>
+{
+const $ = id => document.getElementById(id);
+let ws, mic, capCtx, playCtx, node, sources = new Set(), nextTime = 0, markTimers = [], active = false, talkTimer;
+
+const WORKLET = `class Cap extends AudioWorkletProcessor{process(i){const c=i[0]&&i[0][0];if(c)this.port.postMessage(c.slice(0));return true}}registerProcessor('cap',Cap)`;
+
+function add(cls, text) {
+  const d = document.createElement('div'); d.className = cls; d.textContent = text;
+  $('log').append(d); $('log').scrollTop = $('log').scrollHeight;
+}
+function setState(t) { $('state').textContent = t; }
+
+async function start() {
+  $('call').disabled = true; setState('Connecting…'); $('log').innerHTML = '';
+  try {
+    mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    const { token } = await (await fetch('/api/demo-token', { method: 'POST' })).json();
+    capCtx = new AudioContext({ sampleRate: 16000 });
+    playCtx = new AudioContext({ sampleRate: 24000 });
+    await capCtx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' })));
+    ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/browser/media?token=${token}`);
+    ws.binaryType = 'arraybuffer';
+    ws.onopen = () => {
+      const src = capCtx.createMediaStreamSource(mic);
+      node = new AudioWorkletNode(capCtx, 'cap');
+      let buf = new Int16Array(1600), n = 0; // 100 ms frames
+      node.port.onmessage = e => {
+        for (const f of e.data) {
+          buf[n++] = Math.max(-1, Math.min(1, f)) * 0x7fff;
+          if (n === buf.length) { if (ws.readyState === 1) ws.send(buf.buffer.slice(0)); n = 0; }
+        }
+      };
+      const mute = capCtx.createGain(); mute.gain.value = 0;
+      src.connect(node); node.connect(mute); mute.connect(capCtx.destination);
+      active = true; $('call').textContent = 'End call'; $('call').className = 'end'; $('call').disabled = false;
+      setState('Connected');
+    };
+    ws.onmessage = e => typeof e.data === 'string' ? control(JSON.parse(e.data)) : play(e.data);
+    ws.onclose = () => stop('Call ended');
+    ws.onerror = () => setState('Connection error');
+  } catch (err) { stop('Could not start: ' + err.message); }
+}
+
+function play(ab) {
+  const pcm = new Int16Array(ab), f = new Float32Array(pcm.length);
+  for (let i = 0; i < pcm.length; i++) f[i] = pcm[i] / 0x8000;
+  const b = playCtx.createBuffer(1, f.length, 24000); b.copyToChannel(f, 0);
+  const s = playCtx.createBufferSource(); s.buffer = b; s.connect(playCtx.destination);
+  nextTime = Math.max(nextTime, playCtx.currentTime + 0.02);
+  s.start(nextTime); nextTime += b.duration;
+  sources.add(s); s.onended = () => sources.delete(s);
+  $('orb').classList.add('talking'); setState('Agent speaking…');
+  clearTimeout(talkTimer);
+  talkTimer = setTimeout(() => { $('orb').classList.remove('talking'); if (active) setState('Listening…'); }, (nextTime - playCtx.currentTime) * 1000 + 100);
+}
+
+function control(m) {
+  if (m.type === 'mark') {
+    // Tell the server when this sentence has actually finished playing.
+    const ms = Math.max(0, (nextTime - playCtx.currentTime) * 1000);
+    markTimers.push(setTimeout(() => ws.readyState === 1 && ws.send(JSON.stringify({ type: 'mark', name: m.name })), ms));
+  } else if (m.type === 'clear') {
+    sources.forEach(s => { try { s.stop(); } catch {} }); sources.clear(); nextTime = 0;
+    markTimers.forEach(clearTimeout); markTimers = [];
+    $('orb').classList.remove('talking'); setState('Listening…');
+  } else if (m.type === 'transcript') add('msg ' + m.role, m.text);
+  else if (m.type === 'action') add('act' + (m.action === 'emergency_flagged' ? ' bad' : ''), m.action.replace(/_/g, ' ') + (m.detail && m.action !== 'emergency_flagged' ? ' · ' + m.detail : ''));
+  else if (m.type === 'tool') setState('Checking…');
+  else if (m.type === 'end') setTimeout(() => stop('Call ended'), Math.max(0, (nextTime - playCtx.currentTime) * 1000));
+}
+
+function stop(msg) {
+  active = false;
+  try { ws && ws.readyState <= 1 && ws.close(); } catch {}
+  mic?.getTracks().forEach(t => t.stop());
+  try { capCtx?.close(); } catch {}
+  setTimeout(() => { try { playCtx?.close(); } catch {} }, 400);
+  markTimers.forEach(clearTimeout); markTimers = [];
+  $('orb').classList.remove('talking');
+  $('call').textContent = 'Start call'; $('call').className = ''; $('call').disabled = false;
+  setState(msg || 'Ready');
+}
+
+$('call').onclick = () => active ? stop('Call ended') : start();
+}
+</script>
+</body>
+</html>

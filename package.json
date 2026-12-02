@@ -1,0 +1,21 @@
+{
+  "name": "clinic-voice-agent",
+  "version": "1.0.0",
+  "description": "AI phone receptionist for a family medicine clinic: Twilio + Deepgram + Claude, with a live dashboard.",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "seed": "node scripts/seed.js",
+    "reset": "node scripts/seed.js --reset",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "dotenv": "^16.4.5",
+    "express": "^5.1.0",
+    "ws": "^8.18.0"
+  }
+}

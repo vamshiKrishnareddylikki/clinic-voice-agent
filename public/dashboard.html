@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice Agent Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm clinical control room; IDEA: front-desk call log; PICTURE: live call + weekly calls chart;
+   COLOUR: indigo #3b3bd6 on white, coral for emergencies; TYPE: Inter Tight + Inter; LAYOUT: KPI row, chart+intents, tables */
+:root{color-scheme:light dark;--bg:light-dark(#f5f6fb,#0d0f1a);--card:light-dark(#fff,#151829);--ink:light-dark(#14162b,#e8e9f5);--dim:light-dark(#62667f,#9a9db8);
+--line:light-dark(#e3e5f0,#262a42);--acc:light-dark(#3b3bd6,#8b8cff);--acc2:light-dark(#ebebff,#22244a);--ok:light-dark(#127a4a,#4fd39a);--bad:light-dark(#d23b2e,#ff7b6e);--warnbg:light-dark(#fff0ee,#3a1a17)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:18px max(4vw,16px);background:var(--card);border-bottom:1px solid var(--line)}
+h1{font:700 22px/1.1 'Inter Tight',Inter,sans-serif;margin:0;flex:1 1 260px}
+h1 small{display:block;font:500 13px Inter,sans-serif;color:var(--dim);margin-top:4px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:5px 12px;border-radius:99px;background:var(--acc2);color:var(--acc)}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+a.btn,button{font:600 14px Inter,sans-serif;border-radius:9px;padding:9px 14px;min-height:40px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+a.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+main{padding:20px max(4vw,16px) 40px;max-width:1320px;margin:0 auto;display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.card h2{font:600 15px Inter,sans-serif;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card h2 span{color:var(--dim);font-weight:500;font-size:13px}
+.top{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px}
+.kpi .v{font:700 clamp(26px,3vw,34px)/1.1 'Inter Tight',Inter,sans-serif;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .l{color:var(--dim);font-size:13px;font-weight:500}
+.kpi .d{font-size:13px;font-weight:600;margin-top:4px}.up{color:var(--ok)}.down{color:var(--bad)}.flat{color:var(--dim)}
+.live{min-height:200px}
+.live .wave{display:flex;gap:3px;align-items:center;height:34px;margin:6px 0 12px}
+.live .wave b{width:4px;border-radius:2px;background:var(--acc);height:30%;animation:w 1s ease-in-out infinite}
+@keyframes w{50%{height:100%}}
+@media(prefers-reduced-motion:reduce){.live .wave b{animation:none;height:60%}}
+.line{font-size:14px;margin:4px 0}.line b{font-weight:600;color:var(--acc);margin-right:6px}.line.caller b{color:var(--ink)}
+.empty{color:var(--dim);font-size:14px;padding:12px 0}
+.mid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
+.fig{position:relative;height:230px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.bar{margin:10px 0}.bar .t{display:flex;justify-content:space-between;font-size:14px}.bar .t span:last-child{font-variant-numeric:tabular-nums;color:var(--dim)}
+.bar .track{height:8px;border-radius:4px;background:var(--acc2);margin-top:5px}.bar .fill{height:100%;border-radius:4px;background:var(--acc)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tabs button{min-height:36px;padding:6px 12px}.tabs button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--dim);font-weight:500;font-size:13px;padding:8px;border-bottom:1px solid var(--line)}
+td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--acc2)}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--acc2);color:var(--acc);white-space:nowrap}
+.tag.bad{background:var(--warnbg);color:var(--bad)}.tag.ok{color:var(--ok)}
+.nowrap{white-space:nowrap}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);width:min(680px,94vw);max-height:86vh;padding:0}
+dialog::backdrop{background:rgba(10,12,30,.5)}
+dialog .hd{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card)}
+dialog .bd{padding:14px 18px}
+.note{font-size:13px;color:var(--dim)}
+.scroll{overflow-x:auto}
+@media(max-width:900px){.top,.mid{grid-template-columns:1fr}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--dim)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <h1 id="title">Voice Agent Dashboard<small id="sub">Loading…</small></h1>
+  <span class="pill" id="status"><i></i>Agent active</span>
+  <a class="btn pri" href="/demo">Talk to the agent</a>
+</header>
+<main>
+  <div class="top">
+    <section class="card live" aria-live="polite">
+      <h2>Live calls <span id="liveCount"></span></h2>
+      <div id="live"></div>
+    </section>
+    <section class="card">
+      <h2>Latest call summary <span id="lastWhen"></span></h2>
+      <div id="last"></div>
+    </section>
+  </div>
+
+  <section class="kpis" id="kpis"></section>
+
+  <div class="mid">
+    <section class="card"><h2>Calls per day <span>last 7 days</span></h2><div class="fig"><svg id="chart" role="img" aria-label="Calls per day"></svg></div></section>
+    <section class="card"><h2>Top intents <span>last 7 days</span></h2><div id="intents"></div></section>
+  </div>
+
+  <section class="card">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="calls" aria-selected="true">Recent calls</button>
+      <button role="tab" data-tab="appts" aria-selected="false">Upcoming appointments</button>
+      <button role="tab" data-tab="msgs" aria-selected="false">Staff messages <span id="msgCount"></span></button>
+    </div>
+    <div id="tab"></div>
+  </section>
+  <p class="note">Patient information on this page is confidential. Sample data added with <code>npm run seed</code> is fictional.</p>
+</main>
+
+<dialog id="dlg"><div class="hd"><b id="dlgTitle">Call</b><button id="dlgClose">Close</button></div><div class="bd" id="dlgBody"></div></dialog>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let data = null, tab = 'calls', showAll = false;
+
+const INTENT = {book_appointment:'Book appointment', reschedule_cancel:'Reschedule / cancel', prescription_refill:'Prescription refill', clinic_info:'Clinic info', billing_insurance:'Billing & insurance', test_results:'Test results', nurse_question:'Nurse question', emergency:'Emergency', other:'Other'};
+const OUTCOME = {resolved:['Resolved','ok'], message_taken:['Message taken',''], transferred:['Transferred',''], unresolved:['Unresolved',''], emergency:['Emergency','bad']};
+const CAT = {prescription_refill:'Refill', nurse_callback:'Nurse callback', test_results:'Test results', billing:'Billing', records:'Records', referral:'Referral', other:'Other'};
+const dur = s => `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+const phone = p => { const d = String(p||'').replace(/\D/g,'').slice(-10); return d.length === 10 ? `(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}` : (p || 'Unknown'); };
+const when = iso => new Date(iso).toLocaleString([], {weekday:'short', hour:'numeric', minute:'2-digit'});
+const outcomeTag = o => { const [l, c] = OUTCOME[o] || [o, '']; return `<span class="tag ${c}">${esc(l)}</span>`; };
+
+function delta(cur, prev, invert) {
+  if (!prev) return '<div class="d flat">No prior week</div>';
+  const p = Math.round((cur - prev) / prev * 100);
+  const good = invert ? p <= 0 : p >= 0;
+  return `<div class="d ${p === 0 ? 'flat' : good ? 'up' : 'down'}">${p > 0 ? '↑' : p < 0 ? '↓' : ''} ${Math.abs(p)}% vs last week</div>`;
+}
+
+function render() {
+  const d = data;
+  $('sub').textContent = `${d.clinic.name} · ${d.clinic.assistant}, virtual receptionist${d.phone_ready ? '' : ' · phone extras (SMS, transfer) not configured'}`;
+  // live
+  $('liveCount').textContent = d.live.length ? `${d.live.length} active` : '';
+  $('live').innerHTML = d.live.length ? d.live.map(c => `
+    <div><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(phone(c.caller))}</b>${c.emergency ? '<span class="tag bad">Emergency flagged</span>' : `<span class="note">${esc(c.channel)} · since ${esc(when(c.started_at))}</span>`}</div>
+    <div class="wave" aria-hidden="true">${Array.from({length:28}, (_, i) => `<b style="animation-delay:${(i*73%900)}ms"></b>`).join('')}</div>
+    ${c.transcript.map(l => `<p class="line ${l.role}"><b>${l.role === 'agent' ? 'Agent' : 'Caller'}</b>${esc(l.text)}</p>`).join('')}</div>`).join('<hr style="border:0;border-top:1px solid var(--line)">')
+    : '<div class="empty">No calls right now. New calls appear here as they happen, with a live transcript.</div>';
+  // latest
+  const last = d.calls[0];
+  $('lastWhen').textContent = last ? when(last.started_at) : '';
+  $('last').innerHTML = last ? `
+    <p style="margin:0 0 10px">${esc(last.summary || 'Summary pending…')}</p>
+    <p style="margin:0 0 10px">${outcomeTag(last.outcome)} <span class="tag">${esc(INTENT[last.intent] || last.intent)}</span></p>
+    <div class="note">${esc(phone(last.caller))} · ${dur(last.duration_sec)} · ${last.actions.map(a => esc(a.type.replace(/_/g,' '))).join(', ') || 'no actions'}</div>
+    ${last.follow_up ? `<p style="margin:10px 0 0"><b>Follow-up:</b> ${esc(last.follow_up)}</p>` : ''}
+    <p style="margin:12px 0 0"><button data-call="${esc(last.id)}">View transcript</button></p>`
+    : '<div class="empty">No calls yet. Call your Twilio number or open “Talk to the agent”.</div>';
+  // KPIs
+  const s = d.stats, p = d.prev;
+  const rate = s.calls ? Math.round(s.resolved / s.calls * 100) : 0;
+  $('kpis').innerHTML = [
+    ['Total calls', s.calls, delta(s.calls, p.calls)],
+    ['Handled without staff', `${rate}%`, `<div class="d flat">${s.resolved} of ${s.calls} calls</div>`],
+    ['Appointments booked', s.booked, delta(s.booked, p.booked)],
+    ['Avg. call length', dur(s.avg_sec), delta(s.avg_sec, p.avg_sec, true)],
+    ['Emergencies flagged', s.emergencies, '<div class="d flat">Sent to 911 / 988</div>'],
+  ].map(([l, v, dd]) => `<div class="card kpi"><div class="l">${l}</div><div class="v">${esc(v)}</div>${dd}</div>`).join('');
+  // intents
+  const max = Math.max(1, ...d.intents.map(i => i.n)), tot = d.intents.reduce((a, i) => a + i.n, 0) || 1;
+  $('intents').innerHTML = d.intents.length ? d.intents.slice(0, 6).map(i => `
+    <div class="bar"><div class="t"><span>${esc(INTENT[i.intent] || i.intent)}</span><span>${Math.round(i.n / tot * 100)}%</span></div>
+    <div class="track"><div class="fill" style="width:${i.n / max * 100}%;${i.intent === 'emergency' ? 'background:var(--bad)' : ''}"></div></div></div>`).join('')
+    : '<div class="empty">Intents appear after the first calls.</div>';
+  $('msgCount').textContent = d.messages.length ? `(${d.messages.length})` : '';
+  drawChart(); renderTab();
+}
+
+function drawChart() {
+  const svg = $('chart'), W = svg.clientWidth, H = svg.clientHeight;
+  if (!data || !W) return;
+  const pts = data.per_day, max = Math.max(4, ...pts.map(p => p.calls));
+  const step = Math.ceil(max / 4), top = step * 4;
+  const L = 34, R = 12, T = 12, B = 28, iw = W - L - R, ih = H - T - B;
+  const x = i => L + (pts.length === 1 ? iw / 2 : i * iw / (pts.length - 1)), y = v => T + ih - v / top * ih;
+  const narrow = W < 420;
+  let g = '';
+  for (let v = 0; v <= top; v += step) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="var(--dim)">${v}</text>`;
+  const path = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i)},${y(p.calls)}`).join('');
+  g += `<path d="${path}L${x(pts.length - 1)},${y(0)}L${x(0)},${y(0)}Z" fill="var(--acc)" opacity=".1"/><path d="${path}" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linejoin="round"/>`;
+  pts.forEach((p, i) => {
+    const day = new Date(p.date + 'T12:00:00Z').toLocaleDateString('en-US', {timeZone:'UTC', weekday: narrow ? 'narrow' : 'short'});
+    g += `<circle cx="${x(i)}" cy="${y(p.calls)}" r="4" fill="var(--card)" stroke="var(--acc)" stroke-width="2"><title>${p.date}: ${p.calls} calls</title></circle>`;
+    g += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="12" fill="var(--dim)">${day}</text>`;
+  });
+  svg.innerHTML = g;
+}
+const ro = new ResizeObserver(drawChart); ro.observe($('chart'));
+
+function renderTab() {
+  const d = data;
+  document.querySelectorAll('[role=tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
+  if (tab === 'calls') {
+    $('tab').innerHTML = d.calls.length ? `<table class="stack"><thead><tr><th>Time</th><th>Caller</th><th>Summary</th><th>Intent</th><th>Outcome</th><th class="n">Length</th></tr></thead><tbody>
+      ${(showAll ? d.calls : d.calls.slice(0, 15)).map(c => `<tr class="click" data-call="${esc(c.id)}" tabindex="0"><td class="nowrap">${esc(when(c.started_at))}</td><td class="nowrap">${esc(phone(c.caller))}</td><td>${esc(c.summary || '…')}</td><td>${esc(INTENT[c.intent] || c.intent)}</td><td>${outcomeTag(c.outcome)}</td><td class="n">${dur(c.duration_sec)}</td></tr>`).join('')}</tbody></table>${!showAll && d.calls.length > 15 ? `<p><button data-more="1">Show all ${d.calls.length} recent calls</button></p>` : ''}`
+      : '<div class="empty">No calls yet.</div>';
+  } else if (tab === 'appts') {
+    $('tab').innerHTML = d.appointments.length ? `<table class="stack"><thead><tr><th>When</th><th>Patient</th><th>Visit</th><th>Provider</th><th>Reason</th><th>Code</th></tr></thead><tbody>
+      ${d.appointments.map(a => `<tr><td>${esc(a.when)}</td><td>${esc(a.patient_name)}${a.new_patient ? ' <span class="tag">New</span>' : ''}<div class="note">DOB ${esc(a.date_of_birth)} · ${esc(phone(a.phone))}</div></td><td>${esc(a.visit)}</td><td>${esc(a.provider)}</td><td>${esc(a.reason)}</td><td><code>${esc(a.code)}</code></td></tr>`).join('')}</tbody></table>`
+      : '<div class="empty">No upcoming appointments.</div>';
+  } else {
+    $('tab').innerHTML = d.messages.length ? `<table class="stack"><thead><tr><th>Received</th><th>Type</th><th>Patient</th><th>Details</th><th></th></tr></thead><tbody>
+      ${d.messages.map(m => `<tr><td class="nowrap">${esc(when(m.created_at))}</td><td>${esc(CAT[m.category] || m.category)}${m.urgency === 'same_day' ? ' <span class="tag bad">Today</span>' : ''}</td><td>${esc(m.patient_name)}<div class="note">${esc(phone(m.phone))}${m.date_of_birth ? ' · DOB ' + esc(m.date_of_birth) : ''}</div></td><td>${esc(m.details)}</td><td><button data-done="${esc(m.id)}">Mark done</button></td></tr>`).join('')}</tbody></table>`
+      : '<div class="empty">All caught up. Messages the agent takes (refills, callbacks, billing) land here.</div>';
+  }
+}
+
+async function openCall(id) {
+  const c = await (await fetch('/api/calls/' + encodeURIComponent(id))).json();
+  $('dlgTitle').textContent = `${phone(c.caller)} · ${when(c.started_at)} · ${dur(c.duration_sec)}`;
+  $('dlgBody').innerHTML = `<p>${esc(c.summary)}</p><p>${outcomeTag(c.outcome)} <span class="tag">${esc(INTENT[c.intent] || c.intent)}</span></p>
+    ${c.follow_up ? `<p><b>Follow-up:</b> ${esc(c.follow_up)}</p>` : ''}
+    <hr style="border:0;border-top:1px solid var(--line)">
+    ${c.transcript.map(l => `<p class="line ${l.role}"><b>${l.role === 'agent' ? 'Agent' : 'Caller'}</b>${esc(l.text)}</p>`).join('')}`;
+  $('dlg').showModal();
+}
+
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-tab],[data-call],[data-done],[data-more]');
+  if (!t) return;
+  if (t.dataset.more) { showAll = true; return renderTab(); }
+  if (t.dataset.tab) { tab = t.dataset.tab; renderTab(); }
+  else if (t.dataset.call) openCall(t.dataset.call);
+  else if (t.dataset.done) { t.disabled = true; await fetch(`/api/messages/${encodeURIComponent(t.dataset.done)}/done`, {method:'POST'}); load(); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset?.call) openCall(e.target.dataset.call); });
+$('dlgClose').onclick = () => $('dlg').close();
+
+async function load() {
+  try {
+    const r = await fetch('/api/overview');
+    if (!r.ok) throw new Error(r.status);
+    data = await r.json(); render();
+    $('status').innerHTML = '<i></i>Agent active';
+  } catch (e) { $('status').innerHTML = '<i style="background:var(--bad)"></i>Server unreachable'; }
+}
+load();
+setInterval(() => { if (!$('dlg').open) load(); }, 4000);
+}
+</script>
+</body>
+</html>
